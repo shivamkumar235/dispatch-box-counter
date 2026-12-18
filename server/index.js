@@ -10,7 +10,7 @@ const entrySchema = new mongoose.Schema(
     area: { type: String, required: true, trim: true },
     boxes: { type: Number, default: 0, min: 0 },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 entrySchema.index({ project: 1, area: 1 }, { unique: true });
 const Entry = mongoose.model("Entry", entrySchema);
@@ -27,12 +27,17 @@ app.get("/api/entries", async (_req, res) => {
 // Naya project add: har area me 0 box ke saath
 app.post("/api/projects", async (req, res) => {
   const { name, areas } = req.body;
-  if (!name || !areas?.length) return res.status(400).json({ error: "name aur areas chahiye" });
+  if (!name || !areas?.length)
+    return res.status(400).json({ error: "name aur areas chahiye" });
   const project = name.trim().toUpperCase();
   await Entry.bulkWrite(
     areas.map((area) => ({
-      updateOne: { filter: { project, area }, update: { $setOnInsert: { boxes: 0 } }, upsert: true },
-    }))
+      updateOne: {
+        filter: { project, area },
+        update: { $setOnInsert: { boxes: 0 } },
+        upsert: true,
+      },
+    })),
   );
   res.json({ ok: true });
 });
@@ -47,7 +52,7 @@ app.put("/api/entries/bulk", async (req, res) => {
         update: { $set: { boxes: Math.max(0, Number(r.boxes) || 0) } },
         upsert: true,
       },
-    }))
+    })),
   );
   res.json({ ok: true });
 });
@@ -60,19 +65,13 @@ app.delete("/api/projects/:name", async (req, res) => {
 
 const PORT = process.env.PORT || 5055;
 
-try {
-  await mongoose.connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/dispatch", {
-    serverSelectionTimeoutMS: 5000,
-  });
-  console.log("MongoDB connect ho gaya");
-} catch (err) {
-  console.error("\nMongoDB se connect nahi hua. MongoDB chalu hai? .env me MONGO_URI sahi hai?\n", err.message);
-  process.exit(1);
-}
+app.get("/", (_req, res) => res.send("Dispatch server chalu hai"));
 
-const server = app.listen(PORT, () => console.log("Server chalu: http://localhost:" + PORT));
-server.on("error", (err) => {
-  if (err.code === "EADDRINUSE") console.error(`\nPort ${PORT} pehle se kisi aur project me use ho raha hai. .env me PORT badlo (jaise 5056), aur client/vite.config.js me bhi wahi likho.\n`);
-  else console.error(err);
-  process.exit(1);
-});
+app.listen(PORT, "0.0.0.0", () => console.log("Server chalu: port " + PORT));
+
+mongoose
+  .connect(process.env.MONGO_URI || "mongodb://127.0.0.1:27017/dispatch", {
+    serverSelectionTimeoutMS: 10000,
+  })
+  .then(() => console.log("MongoDB connect ho gaya"))
+  .catch((err) => console.error("MongoDB connect nahi hua:", err.message));
